@@ -9,6 +9,7 @@
 
 import std;
 import formlight_geometry.document.plate_step;
+import formlight_geometry.document.step_solid;
 import formlight_geometry.geometry.brep.box_model;
 import formlight_geometry.geometry.brep.brep_face_properties;
 import formlight_geometry.geometry.brep.brep_mesh;
@@ -88,7 +89,7 @@ void check_plate(const char *method, const TopoDS_Solid &plate, const std::files
     const double wall_area = check_face_picking(plate);
     std::println("{}: volume {:.6f} mm^3, selected hole wall {:.6f} mm^2", method, volume, wall_area);
 
-    formlight_geometry::document::write_plate_step(file, plate);
+    formlight_geometry::document::write_step_solid(file, plate);
     const auto imported = formlight_geometry::document::read_step_solid(file);
     const auto measures = formlight_geometry::document::verify_plate_step(plate, imported);
     check_solid(imported);

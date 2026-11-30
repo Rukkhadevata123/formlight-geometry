@@ -57,13 +57,14 @@
 
 ## 4. CTest 回归测试一览
 
-运行 `ctest --preset release-local`（或 `release`）会执行 6 组独立几何与文档回归测试（不依赖图形窗口）：
+运行 `ctest --preset release-local`（或 `release`）会执行 7 组独立几何与文档回归测试（不依赖图形窗口）：
 
 | 测试目标 | 覆盖范围 |
 | --- | --- |
 | `occt_box_check` | OCCT 方块构造、B-Rep 三角化与面属性 |
 | `occt_cylinder_check` | 圆柱实体构造与三角化 |
 | `occt_plate_with_hole_check` | 带孔板两种建模方式、STEP 原子导出重读、有效性/体积/孔壁面积核对 |
+| `occt_step_solid_check` | 长方体 STEP 往返后的坐标、尺寸与体积，拒绝导入多根 STEP，空实体导出失败后原文件仍可读取 |
 | `bezier_patch_check` | Bernstein 解析参考与 OCCT Bézier 曲面求值对照 |
 | `bspline_curve_check` | B 样条曲线创建、插值/逼近拟合、控制点编辑、节点插入/升阶、视口拾取与 `.occtlab` 项目读写 |
 | `bspline_surface_check` | NURBS 曲面控制网/自定义节点、插值/逼近、节点插入/升阶、GPU 缓冲打包、解析曲面求值对照与项目读写 |

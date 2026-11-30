@@ -1,20 +1,15 @@
 module;
 
 #include <BRepAdaptor_Surface.hxx>
-#include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
-#include <STEPControl_Reader.hxx>
-#include <STEPControl_Writer.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
-#include <TopoDS_Iterator.hxx>
 #include <TopoDS_Solid.hxx>
 
 export module formlight_geometry.document.plate_step;
 
 import std;
-import formlight_geometry.document.project_io;
 
 namespace formlight_geometry::document
 {
@@ -53,68 +48,6 @@ PlateMeasurements measure_plate(const TopoDS_Solid &plate)
     return {.volume_mm3 = volume.Mass(), .hole_wall_area_mm2 = *wall_area};
 }
 } // namespace
-
-export void write_plate_step(const std::filesystem::path &path, const TopoDS_Solid &plate)
-{
-    STEPControl_Writer writer;
-    if (writer.Transfer(plate, STEPControl_ManifoldSolidBrep) != IFSelect_RetDone)
-    {
-        throw std::runtime_error("Could not translate the plate to STEP");
-    }
-    const auto write_model = [&writer](std::ostream &out)
-    {
-        if (writer.WriteStream(out) != IFSelect_RetDone)
-        {
-            throw std::runtime_error("Could not write the STEP data");
-        }
-    };
-    if (const auto saved = io::write_atomically(path, write_model); !saved)
-    {
-        throw std::runtime_error(saved.error());
-    }
-}
-
-export [[nodiscard]] TopoDS_Solid read_step_solid(const std::filesystem::path &path)
-{
-    std::ifstream in(path, std::ios::binary);
-    if (!in)
-    {
-        throw std::runtime_error("Could not open the STEP file");
-    }
-    STEPControl_Reader reader;
-    const auto name = path.u8string();
-    if (reader.ReadStream(std::string(name.begin(), name.end()).c_str(), in) != IFSelect_RetDone)
-    {
-        throw std::runtime_error("Could not parse the STEP file");
-    }
-    reader.SetSystemLengthUnit(1.0); // Millimeters.
-    if (reader.NbRootsForTransfer() != 1 || !reader.TransferRoot(1))
-    {
-        throw std::runtime_error("Expected one transferable STEP root");
-    }
-
-    auto shape = reader.OneShape();
-    while (!shape.IsNull() && shape.ShapeType() == TopAbs_COMPOUND)
-    {
-        TopoDS_Iterator children(shape);
-        if (!children.More())
-        {
-            throw std::runtime_error("Empty STEP compound");
-        }
-        const auto child = children.Value();
-        children.Next();
-        if (children.More())
-        {
-            throw std::runtime_error("Expected a single STEP solid");
-        }
-        shape = child;
-    }
-    if (shape.IsNull() || shape.ShapeType() != TopAbs_SOLID || !BRepCheck_Analyzer{shape}.IsValid())
-    {
-        throw std::runtime_error("STEP root did not produce one valid solid");
-    }
-    return TopoDS::Solid(shape);
-}
 
 export [[nodiscard]] PlateMeasurements verify_plate_step(const TopoDS_Solid &original, const TopoDS_Solid &imported)
 {

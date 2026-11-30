@@ -39,6 +39,7 @@ target_link_libraries(formlight_geometry_core
 add_library(formlight_geometry_model STATIC
     src/application/surface_approximation.cpp
     src/application/surface_interpolation.cpp
+    src/document/step_solid.cpp
 )
 target_link_libraries(formlight_geometry_model PUBLIC formlight_geometry_core PRIVATE TKDESTEP TKXSBase TKMath)
 target_sources(formlight_geometry_model PUBLIC
@@ -53,6 +54,7 @@ target_sources(formlight_geometry_model PUBLIC
         src/document/nurbs_surface_project.cppm
         src/document/plate_step.cppm
         src/document/project_io.cppm
+        src/document/step_solid.cppm
         src/render/compute/nurbs_grid_input.cppm
         src/render/compute/nurbs_grid_report.cppm
         src/render/viewport/brep_face_picking.cppm
@@ -172,7 +174,15 @@ if(BUILD_TESTING)
             tests/support/project_test_directory.cppm
     )
 
-    foreach(check IN ITEMS occt_box_check occt_cylinder_check occt_plate_with_hole_check bezier_patch_check bspline_curve_check bspline_surface_check)
+    foreach(check IN ITEMS
+        occt_box_check
+        occt_cylinder_check
+        occt_plate_with_hole_check
+        occt_step_solid_check
+        bezier_patch_check
+        bspline_curve_check
+        bspline_surface_check
+    )
         add_executable(${check} tests/${check}/main.cpp)
         add_test(NAME ${check} COMMAND ${check})
     endforeach()
@@ -180,6 +190,7 @@ if(BUILD_TESTING)
     target_link_libraries(occt_box_check PRIVATE formlight_geometry_core TKTopAlgo TKGeomBase)
     target_link_libraries(occt_cylinder_check PRIVATE formlight_geometry_model TKPrim)
     target_link_libraries(occt_plate_with_hole_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKDESTEP TKXSBase)
+    target_link_libraries(occt_step_solid_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKPrim TKTopAlgo TKDESTEP)
     target_link_libraries(bezier_patch_check PRIVATE formlight_geometry_test_support)
     target_link_libraries(bspline_surface_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKMath)
     target_link_libraries(bspline_curve_check PRIVATE formlight_geometry_model formlight_geometry_test_support)
