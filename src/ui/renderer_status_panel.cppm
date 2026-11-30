@@ -40,6 +40,8 @@ export struct RendererStatus
     std::uint32_t height = 0;
     std::size_t image_count = 0;
     bool has_imported_solid = false;
+    bool choosing_step_file = false;
+    std::string_view step_error;
     const std::optional<SelectedBRepFace> &selected_face;
 };
 
@@ -88,7 +90,7 @@ export [[nodiscard]] bool draw_status_panel(const RendererStatus &status, Previe
         {
             if (ImGui::BeginMenu("File"))
             {
-                open_step = ImGui::MenuItem("Open STEP...", nullptr, false, !moving_pole);
+                open_step = ImGui::MenuItem("Open STEP...", nullptr, false, !moving_pole && !status.choosing_step_file);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Tools"))
@@ -97,6 +99,12 @@ export [[nodiscard]] bool draw_status_panel(const RendererStatus &status, Previe
                 ImGui::EndMenu();
             }
             ImGui::EndMenuBar();
+        }
+        if (!status.step_error.empty())
+        {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 24.0F * ImGui::GetFontSize());
+            ImGui::TextUnformatted(status.step_error.data(), status.step_error.data() + status.step_error.size());
+            ImGui::PopTextWrapPos();
         }
         const auto api_version = status.api_version;
         ImGui::TextUnformatted(status.device_name);

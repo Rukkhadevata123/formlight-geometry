@@ -359,7 +359,7 @@ public:
         command_pool_(device_, {vk::CommandPoolCreateFlagBits::eResetCommandBuffer, selected_.families.graphics}),
         image_available_(device_, vk::SemaphoreCreateInfo{}),
         frame_finished_(device_, {vk::FenceCreateFlagBits::eSignaled}), preview_(selected_.physical_device, device_),
-        imgui_(window)
+        brep_(*window, preview_), imgui_(window)
   {
       const vk::CommandBufferAllocateInfo allocation{*command_pool_, vk::CommandBufferLevel::ePrimary, 1};
       vk::raii::CommandBuffers commands{device_, allocation};
@@ -538,13 +538,19 @@ public:
             .height = swapchain.extent.height,
             .image_count = swapchain.images.size(),
             .has_imported_solid = preview_.has_imported_solid(),
+            .choosing_step_file = brep_.choosing_step_file(),
+            .step_error = brep_.step_error(),
             .selected_face = preview_.selected_face(),
         };
         const auto previous_mode = preview_mode_;
         const bool open_step = draw_status_panel(status, preview_mode_, projection_, camera_, moving_pole,
                                                  patch_layers_, show_diagnostics_, pyramid_controls_,
                                                  curve_editor_.picking_points() || (nurbs_ && nurbs_->picking_net()));
-        if (brep_.draw_open_step(open_step))
+        if (open_step)
+        {
+            brep_.open_step_picker();
+        }
+        if (brep_.import_selected_step())
         {
             preview_mode_ = PreviewMode::imported_solid;
             camera_ = OrbitCamera{};
@@ -859,7 +865,7 @@ private:
     bool compute_readback_pending_ = false;
     std::optional<ComputePyramid> pyramid_;
     PyramidControls pyramid_controls_;
-    BRepWorkspace brep_{preview_};
+    BRepWorkspace brep_;
     EditableCurve curve_;
     CurveEditor curve_editor_{curve_};
     PatchLayers patch_layers_;

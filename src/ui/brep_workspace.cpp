@@ -1,7 +1,7 @@
 module;
 
-#include <imgui.h>
-#include <imgui_stdlib.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
 
 module formlight_geometry.ui.brep_workspace;
 
@@ -11,64 +11,68 @@ import formlight_geometry.application.solid_view;
 import formlight_geometry.render.preview.brep_preview;
 import formlight_geometry.ui.renderer_status_panel;
 
-bool BRepWorkspace::draw_open_step(const bool requested)
+namespace
 {
-    constexpr auto title = "Open STEP";
-    if (requested)
+// SDL owns the callback's lifetime. It may finish on another thread after the workspace is closed.
+using StepSelection = std::promise<std::filesystem::path>;
+
+void SDLCALL receive_step_file(void *userdata, const char *const *files, int) noexcept
+{
+    std::unique_ptr<StepSelection> selection{static_cast<StepSelection *>(userdata)};
+    try
     {
-        error_.clear();
-        ImGui::OpenPopup(title);
+        if (!files)
+        {
+            throw std::runtime_error(SDL_GetError());
+        }
+        const std::string_view utf8 = files[0] ? files[0] : "";
+        selection->set_value(std::filesystem::path{std::u8string(utf8.begin(), utf8.end())});
     }
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    catch (...)
+    {
+        selection->set_exception(std::current_exception());
+    }
+}
+} // namespace
+
+void BRepWorkspace::open_step_picker()
+{
+    if (choosing_step_file())
+    {
+        return;
+    }
+    static constexpr SDL_DialogFileFilter filter{"STEP files", "step;stp"};
+    auto selection = std::make_unique<StepSelection>();
+    pending_ = selection->get_future();
+    error_.clear();
+    SDL_ShowOpenFileDialog(receive_step_file, selection.release(), &window_, &filter, 1, nullptr, false);
+}
+
+bool BRepWorkspace::import_selected_step()
+{
+    if (!pending_.valid() || pending_.wait_for(std::chrono::seconds{0}) != std::future_status::ready)
     {
         return false;
     }
-
-    if (ImGui::IsWindowAppearing())
+    try
     {
-        ImGui::SetKeyboardFocusHere();
-    }
-    ImGui::SetNextItemWidth(28.0F * ImGui::GetFontSize());
-    const bool enter = ImGui::InputText("File path", &path_, ImGuiInputTextFlags_EnterReturnsTrue);
-    if (ImGui::IsItemEdited())
-    {
-        error_.clear();
-    }
-    ImGui::BeginDisabled(path_.empty());
-    const bool open = ImGui::Button("Open");
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
-
-    bool opened = false;
-    if (cancel)
-    {
-        ImGui::CloseCurrentPopup();
-    }
-    else if ((enter || open) && !path_.empty())
-    {
-        try
+        const auto path = pending_.get();
+        if (path.empty())
         {
-            const std::filesystem::path file{std::u8string(path_.begin(), path_.end())};
-            preview_.show_imported_solid(open_step_view(file));
-            opened = true;
-            ImGui::CloseCurrentPopup();
+            return false;
         }
-        catch (const vk::DeviceLostError &)
-        {
-            throw;
-        }
-        catch (const std::exception &failure)
-        {
-            error_ = failure.what();
-        }
+        preview_.show_imported_solid(open_step_view(path));
+        return true;
     }
-    if (!error_.empty())
+    catch (const vk::DeviceLostError &)
     {
-        ImGui::TextWrapped("%s", error_.c_str());
+        throw;
     }
-    ImGui::EndPopup();
-    return opened;
+    catch (const std::exception &failure)
+    {
+        error_ = std::format("Could not open STEP: {}", failure.what());
+        return false;
+    }
 }
 
 void BRepWorkspace::clear_selection()
