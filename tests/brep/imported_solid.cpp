@@ -19,7 +19,7 @@ void check_framing(const SolidView &view)
     {
         for (const auto width : {480U, 1280U})
         {
-            const auto clip = camera.clip_transform(width, 720, mode, view.view_scale);
+            const auto clip = camera.clip_transform(width, 720, mode, view.frame.view_scale);
             for (const auto &vertex : view.mesh.vertices)
             {
                 const auto &[x, y, z] = vertex.position;

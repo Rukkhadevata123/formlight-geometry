@@ -3,7 +3,7 @@ module;
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <Precision.hxx>
-#include <TopoDS_Shape.hxx>
+#include <TopoDS_Solid.hxx>
 
 export module formlight_geometry.geometry.brep.box_model;
 
@@ -22,7 +22,7 @@ export struct BoxDimensions
 export struct BoxModel
 {
     BoxDimensions dimensions;
-    TopoDS_Shape shape;
+    TopoDS_Solid shape;
 };
 
 namespace
@@ -53,7 +53,7 @@ export [[nodiscard]] BoxModel make_box(const BoxDimensions &dimensions)
         throw std::runtime_error("OCCT box construction failed");
     }
 
-    const auto &shape = builder.Shape();
+    const auto &shape = builder.Solid();
     if (shape.IsNull() || !BRepCheck_Analyzer{shape}.IsValid())
     {
         throw std::runtime_error("OCCT box failed B-Rep validation");

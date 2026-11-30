@@ -78,11 +78,11 @@ void BoxEditor::draw(BRepPreview &preview)
 
 void BoxEditor::draw_history(BRepPreview &preview)
 {
-    ImGui::BeginDisabled(!preview.can_undo_box());
+    ImGui::BeginDisabled(!preview.can_undo(PreviewShape::box));
     const bool undo = ImGui::Button("Undo");
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(!preview.can_redo_box());
+    ImGui::BeginDisabled(!preview.can_redo(PreviewShape::box));
     const bool redo = ImGui::Button("Redo");
     ImGui::EndDisabled();
     if (!undo && !redo)
@@ -93,11 +93,11 @@ void BoxEditor::draw_history(BRepPreview &preview)
     const bool draft_is_clean = draft_ == preview.box_dimensions();
     if (undo)
     {
-        preview.undo_box();
+        preview.undo(PreviewShape::box);
     }
     else
     {
-        preview.redo_box();
+        preview.redo(PreviewShape::box);
     }
 
     if (draft_is_clean)

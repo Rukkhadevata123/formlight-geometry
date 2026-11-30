@@ -41,3 +41,9 @@ $$
 - [带孔板示例校验](../src/document/plate_step.cppm)使用 `BRepGProp` 对照原件与导入件的体积及唯一柱面孔壁的面积。
 - [实体视图](../src/application/solid_view.cppm)持有 CPU 网格及其原始拓扑。导入时以包围盒中心为网格原点，以对角线确定取景比例。拾取结果同时携带 `TopoDS_Face` 和面属性。
 - [B-Rep 工作区](../src/ui/brep_workspace.cppm)通过 SDL 原生文件选择器打开 STEP。回调将选择结果交给主线程，主线程读取实体并上传网格。上传成功后才替换当前导入件、清空选面并重置相机。取消选择或导入失败时可以在原视图上继续操作。
+
+### 接入单实体编辑
+
+在 STEP 实体模式下，从 `BRepPreview::source_solid(PreviewShape::imported)` 取得当前实体，从 `selected_face()` 取得选中面。几何操作应构造独立的结果，保留原件供失败回退和撤销使用。在主线程等待上一帧绘制完成后，将结果 `TopoDS_Solid` 交给 `replace_imported_solid(result)`。实体和选面的引用只在当前快照有效。
+
+尺寸编辑和导入件编辑共用同一条替换路径。它先校验结果，再沿用原网格的世界坐标原点、显示比例和离散精度生成网格。GPU 上传完成后才切换快照，并清空旧拓扑的高亮。方块和导入件分别保留一步撤销与重做。打开另一个 STEP 会为新文件建立独立的历史。见[视口接口](../src/render/preview/brep_preview.cppm)和[选面平移回归](../tests/brep/solid_edit.cpp)。

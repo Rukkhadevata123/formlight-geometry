@@ -1,6 +1,7 @@
 module;
 
 #include <BRepBndLib.hxx>
+#include <BRepCheck_Analyzer.hxx>
 #include <Bnd_Box.hxx>
 #include <TopoDS_Solid.hxx>
 #include <gp_Pnt.hxx>
@@ -14,6 +15,11 @@ import formlight_geometry.geometry.brep.brep_mesh;
 import formlight_geometry.render.viewport.brep_face_picking;
 import formlight_geometry.render.viewport.clip_transform;
 
+SolidView::SolidView(const TopoDS_Solid &solid, const SolidViewFrame &framing)
+    : mesh(triangulate_brep(solid, framing.origin, framing.linear_deflection_mm)), frame(framing)
+{
+}
+
 std::optional<SelectedBRepFace> SolidView::pick(const ClipTransform &transform, double ndc_x, double ndc_y) const
 {
     const auto index = pick_brep_face(mesh, transform, ndc_x, ndc_y);
@@ -22,6 +28,15 @@ std::optional<SelectedBRepFace> SolidView::pick(const ClipTransform &transform, 
         return std::nullopt;
     }
     return SelectedBRepFace{mesh.faces.at(*index).face, inspect_brep_face(mesh, *index)};
+}
+
+SolidView SolidView::with_edit(const TopoDS_Solid &result) const
+{
+    if (result.IsNull() || !BRepCheck_Analyzer{result}.IsValid())
+    {
+        throw std::invalid_argument("A solid edit must produce one valid solid");
+    }
+    return {result, frame};
 }
 
 SolidView open_step_view(const std::filesystem::path &path)
@@ -45,5 +60,7 @@ SolidView open_step_view(const std::filesystem::path &path)
 
     // The default camera fits a sphere of diameter 120 in either projection.
     constexpr double framed_diagonal = 120.0;
-    return {.mesh = triangulate_brep(solid, center, diagonal * 0.001), .view_scale = diagonal / framed_diagonal};
+    const SolidViewFrame frame{
+        .origin = center, .view_scale = diagonal / framed_diagonal, .linear_deflection_mm = diagonal * 0.001};
+    return {solid, frame};
 }

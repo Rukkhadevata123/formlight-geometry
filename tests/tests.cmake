@@ -22,7 +22,7 @@ function(add_geometry_suite target folder)
     target_link_libraries(${target} PRIVATE formlight_geometry_model formlight_geometry_test_support)
 endfunction()
 
-set(brep_cases box cylinder plate_with_hole step_solid imported_solid)
+set(brep_cases box cylinder plate_with_hole step_solid imported_solid solid_edit)
 add_geometry_suite(brep_tests brep ${brep_cases})
 target_link_libraries(brep_tests PRIVATE TKPrim TKTopAlgo TKGeomBase TKDESTEP TKXSBase)
 foreach(case IN LISTS brep_cases)
