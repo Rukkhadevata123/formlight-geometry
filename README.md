@@ -13,7 +13,7 @@
 ## 1. 快速上手：试一张曲面
 
 1. 在左侧 **Shape** 选择 `NURBS surface`；展开右侧 **GPU surface mesh** 并勾选 `Show GPU mesh`。
-2. 左键拖动蓝色控制点实时变形；视口导航采用中键旋转、`Shift + 中键` 平移、滚轮缩放。
+2. 左键拖动蓝色控制点实时变形。中键拖动可绕模型自由旋转，连续上下拖动可翻到背面；`Shift + 中键` 平移，滚轮缩放，**Reset view** 恢复初始视角。
 3. 在 **Surface probe** 调整 $u$、$v$，读取坐标与单位法向（按住 `Ctrl` 单击滑块可输入精确数值，按 `Enter` 确认）。
 4. 点击 **Compare positions and normals with OCCT**，查看 GPU 与 OCCT 在相同参数网格上的位置误差（mm）和法向夹角（度）。
 

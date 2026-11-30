@@ -160,7 +160,7 @@ export [[nodiscard]] bool draw_status_panel(const RendererStatus &status, Previe
             camera = OrbitCamera{};
         }
         ImGui::EndDisabled();
-        ImGui::TextUnformatted("Middle-drag to orbit, Shift + middle-drag to pan");
+        ImGui::TextUnformatted("Middle-drag to orbit freely, Shift + middle-drag to pan");
         ImGui::TextUnformatted("Mouse wheel to zoom");
         if (mode == PreviewMode::box || mode == PreviewMode::cylinder || mode == PreviewMode::plate_with_hole_cut ||
             mode == PreviewMode::plate_with_hole_extrusion || mode == PreviewMode::imported_solid)

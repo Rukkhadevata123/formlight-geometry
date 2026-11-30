@@ -43,6 +43,19 @@ export struct BRepMeshData
 namespace
 {
 constexpr std::size_t max_mesh_size = std::numeric_limits<std::uint32_t>::max();
+constexpr std::uint32_t unused_vertex = std::numeric_limits<std::uint32_t>::max();
+
+struct MeshNode
+{
+    std::array<float, 3> position;
+    gp_XYZ area_normal;
+    std::uint32_t vertex_index = unused_vertex;
+
+    [[nodiscard]] gp_XYZ xyz() const
+    {
+        return {position[0], position[1], position[2]};
+    }
+};
 
 std::array<float, 3> to_gpu_coordinates(const gp_XYZ &coordinates)
 {
@@ -76,17 +89,16 @@ void append_face(BRepMeshData &mesh, const TopoDS_Face &face, const gp_Pnt &orig
         throw std::runtime_error("B-Rep mesh exceeds the 32-bit draw limits");
     }
 
-    const auto base_vertex = static_cast<std::uint32_t>(mesh.vertices.size());
     const auto first_index = static_cast<std::uint32_t>(mesh.indices.size());
     const auto &transform = location.Transformation();
     const bool face_reversed = face.Orientation() == TopAbs_REVERSED;
     const bool reverse_winding = face_reversed != transform.IsNegative();
-    std::vector<gp_XYZ> positions(node_count);
-    std::vector<gp_XYZ> normals(node_count);
+    std::vector<MeshNode> nodes(node_count);
     for (std::size_t node = 0; node < node_count; ++node)
     {
         const auto position = triangulation->Node(static_cast<int>(node + 1)).Transformed(transform);
-        positions[node] = position.XYZ() - origin.XYZ();
+        // Test degeneracy at the same precision as the positions used for rendering and picking.
+        nodes[node].position = to_gpu_coordinates(position.XYZ() - origin.XYZ());
     }
 
     for (std::size_t triangle = 0; triangle < triangle_count; ++triangle)
@@ -95,8 +107,8 @@ void append_face(BRepMeshData &mesh, const TopoDS_Face &face, const gp_Pnt &orig
         auto b = 0;
         auto c = 0;
         triangulation->Triangle(static_cast<int>(triangle + 1)).Get(a, b, c);
-        if (const std::array nodes{a, b, c};
-            std::ranges::any_of(nodes, [node_count](const int node)
+        if (const std::array corners{a, b, c};
+            std::ranges::any_of(corners, [node_count](const int node)
                                 { return node <= 0 || static_cast<std::size_t>(node) > node_count; }))
         {
             throw std::runtime_error("OCCT triangle contains an invalid node number");
@@ -109,17 +121,30 @@ void append_face(BRepMeshData &mesh, const TopoDS_Face &face, const gp_Pnt &orig
         const auto first = static_cast<std::uint32_t>(a - 1);
         const auto second = static_cast<std::uint32_t>(b - 1);
         const auto third = static_cast<std::uint32_t>(c - 1);
-        const auto normal = (positions[second] - positions[first]).Crossed(positions[third] - positions[first]);
-        if (!std::isfinite(normal.SquareModulus()) || normal.SquareModulus() == 0.0)
+        const auto p = nodes[first].xyz();
+        const auto normal = (nodes[second].xyz() - p).Crossed(nodes[third].xyz() - p);
+        if (normal.SquareModulus() == 0.0)
         {
-            throw std::runtime_error("OCCT face contains a degenerate triangle");
+            // Surface poles and seams can map distinct mesh nodes to the same point.
+            continue;
         }
 
         for (const auto index : {first, second, third})
         {
-            normals[index] += normal;
-            mesh.indices.push_back(base_vertex + index);
+            auto &node = nodes[index];
+            if (node.vertex_index == unused_vertex)
+            {
+                node.vertex_index = static_cast<std::uint32_t>(mesh.vertices.size());
+                mesh.vertices.push_back({.position = node.position, .normal = {}});
+            }
+            node.area_normal += normal;
+            mesh.indices.push_back(node.vertex_index);
         }
+    }
+
+    if (mesh.indices.size() == first_index)
+    {
+        throw std::runtime_error("OCCT face has no drawable triangles");
     }
 
     // Evaluating the surface gives matching normals on both sides of a periodic seam.
@@ -130,12 +155,12 @@ void append_face(BRepMeshData &mesh, const TopoDS_Face &face, const gp_Pnt &orig
 
     for (std::size_t node = 0; node < node_count; ++node)
     {
-        const double length = normals[node].Modulus();
-        if (!std::isfinite(length) || length == 0.0)
+        const auto &source = nodes[node];
+        if (source.vertex_index == unused_vertex)
         {
-            throw std::runtime_error("OCCT face has a node without a usable normal");
+            continue;
         }
-        auto normal = normals[node] / length;
+        gp_XYZ normal;
         if (triangulation->HasNormals())
         {
             auto direction = triangulation->Normal(static_cast<int>(node + 1)).Transformed(transform);
@@ -145,10 +170,16 @@ void append_face(BRepMeshData &mesh, const TopoDS_Face &face, const gp_Pnt &orig
             }
             normal = direction.XYZ();
         }
-        mesh.vertices.push_back({
-            .position = to_gpu_coordinates(positions[node]),
-            .normal = to_gpu_coordinates(normal),
-        });
+        else
+        {
+            const double length = source.area_normal.Modulus();
+            if (!std::isfinite(length) || length == 0.0)
+            {
+                throw std::runtime_error("OCCT face has a node without a usable normal");
+            }
+            normal = source.area_normal / length;
+        }
+        mesh.vertices[source.vertex_index].normal = to_gpu_coordinates(normal);
     }
     mesh.faces.push_back({
         .first_index = first_index,

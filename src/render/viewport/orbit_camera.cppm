@@ -1,6 +1,8 @@
 module;
 
 #include <gp_Dir.hxx>
+#include <gp_Quaternion.hxx>
+#include <gp_Vec.hxx>
 #include <gp_XYZ.hxx>
 
 export module formlight_geometry.render.viewport.orbit_camera;
@@ -17,6 +19,7 @@ export enum class ProjectionMode
 export class OrbitCamera
 {
   public:
+    OrbitCamera();
     void orbit(float delta_x, float delta_y);
     // Drag distances are fractions of the viewport's shorter framebuffer dimension.
     void pan(double horizontal_drag, double vertical_drag);
@@ -28,8 +31,7 @@ export class OrbitCamera
   private:
     static constexpr double initial_distance = 230.0;
 
-    double azimuth_degrees_ = 45.0;
-    double elevation_degrees_ = 32.5;
+    gp_Quaternion orientation_; // Camera-local right, up and towards-camera axes in world space.
     double distance_ = initial_distance;
     gp_XYZ target_{}; // In the normalized coordinates shared by the previews.
 };
@@ -37,40 +39,36 @@ export class OrbitCamera
 namespace
 {
 constexpr double view_half_extent = 85.0;
-
-struct CameraAxes
-{
-    gp_Dir right;
-    gp_Dir up;
-    gp_Dir towards_camera;
-};
-
-CameraAxes camera_axes(const double azimuth_degrees, const double elevation_degrees)
-{
-    constexpr double radians_per_degree = std::numbers::pi / 180.0;
-    const double azimuth = azimuth_degrees * radians_per_degree;
-    const double elevation = elevation_degrees * radians_per_degree;
-    const double horizontal = std::cos(elevation);
-    const gp_Dir towards_camera{horizontal * std::cos(azimuth), horizontal * std::sin(azimuth), std::sin(elevation)};
-    const gp_Dir right{-std::sin(azimuth), std::cos(azimuth), 0.0};
-    return {.right = right, .up = towards_camera.Crossed(right), .towards_camera = towards_camera};
-}
+constexpr double radians_per_degree = std::numbers::pi / 180.0;
 } // namespace
+
+OrbitCamera::OrbitCamera()
+{
+    constexpr double azimuth = 45.0;
+    constexpr double elevation = 32.5;
+    orientation_ = gp_Quaternion(gp_Vec{0, 0, 1}, (90.0 + azimuth) * radians_per_degree) *
+                   gp_Quaternion(gp_Vec{1, 0, 0}, (90.0 - elevation) * radians_per_degree);
+}
 
 void OrbitCamera::orbit(const float delta_x, const float delta_y)
 {
     constexpr double degrees_per_pixel = 0.35;
-    constexpr double max_elevation = 89.0;
-    // Move the camera opposite the horizontal drag so the near side follows the cursor.
-    azimuth_degrees_ = std::remainder(azimuth_degrees_ - delta_x * degrees_per_pixel, 360.0);
-    elevation_degrees_ = std::clamp(elevation_degrees_ + delta_y * degrees_per_pixel, -max_elevation, max_elevation);
+    const double pixels = std::hypot(static_cast<double>(delta_x), static_cast<double>(delta_y));
+    if (pixels == 0.0)
+    {
+        return;
+    }
+    // Compose in the current screen frame so drags stay continuous through either pole.
+    const gp_Vec axis{-delta_y / pixels, -delta_x / pixels, 0.0};
+    orientation_ *= gp_Quaternion(axis, pixels * degrees_per_pixel * radians_per_degree);
+    orientation_.Normalize();
 }
 
 void OrbitCamera::pan(const double horizontal_drag, const double vertical_drag)
 {
-    const auto axes = camera_axes(azimuth_degrees_, elevation_degrees_);
+    const auto axes = orientation_.GetMatrix();
     const double visible_span = 2.0 * view_half_extent * distance_ / initial_distance;
-    target_ += visible_span * (vertical_drag * axes.up.XYZ() - horizontal_drag * axes.right.XYZ());
+    target_ += visible_span * (vertical_drag * axes.Column(2) - horizontal_drag * axes.Column(1));
 }
 
 void OrbitCamera::zoom(const float wheel_delta)
@@ -84,7 +82,8 @@ void OrbitCamera::zoom(const float wheel_delta)
 ClipTransform OrbitCamera::clip_transform(const std::uint32_t width, const std::uint32_t height,
                                           const ProjectionMode mode, const double view_scale) const
 {
-    const auto [right, up, towards_camera] = camera_axes(azimuth_degrees_, elevation_degrees_);
+    const auto axes = orientation_.GetMatrix();
+    const gp_Dir right{axes.Column(1)}, up{axes.Column(2)}, towards_camera{axes.Column(3)};
     // Each row acts on (model position / view_scale - orbit target).
     const auto clip_row = [&](const gp_Dir &direction, const double scale, const double offset = 0.0) -> ClipRow
     {

@@ -57,7 +57,7 @@
 
 ## 4. CTest 回归测试一览
 
-运行 `ctest --preset release-local`（或 `release`）会执行 9 个用例。测试按 [B-Rep](../tests/brep)、[曲线](../tests/curves)和[曲面](../tests/surfaces)分组，在 [tests/tests.cmake](../tests/tests.cmake) 注册。每组共用一个可执行文件，每个 CTest 用例在独立进程中运行。单独验证导入和选面可运行 `ctest --preset release-local -R occt_imported_solid_check`。
+运行 `ctest --preset release-local`（或 `release`）会执行 11 个用例。测试按 [B-Rep](../tests/brep)、[曲线](../tests/curves)和[曲面](../tests/surfaces)分组，在 [tests/tests.cmake](../tests/tests.cmake) 注册。每组共用一个可执行文件，每个 CTest 用例在独立进程中运行。单独验证导入和选面可运行 `ctest --preset release-local -R occt_imported_solid_check`。
 
 | CTest 用例 | 覆盖范围 |
 | --- | --- |
@@ -67,6 +67,8 @@
 | `occt_step_solid_check` | 长方体 STEP 往返后的坐标、尺寸与体积，拒绝导入多根 STEP，空实体导出失败后原文件仍可读取 |
 | `occt_imported_solid_check` | 非原点实体在两种投影和横竖视口中的取景、导入后拾取拓扑面与孔壁面积 |
 | `occt_solid_edit_check` | 沿选中平面法向平移非原点长方体，核对质心、体积、原取景下的网格位移和编辑后的选面 |
+| `occt_mesh_degeneracy_check` | 过滤零面积三角形，检查剩余三角形的拾取与球面法线 |
+| `occt_orbit_camera_check` | 透视和正交视图中的连续翻转、整圈旋转与绕视线旋转 |
 | `bezier_patch_check` | Bernstein 解析参考与 OCCT Bézier 曲面求值对照 |
 | `bspline_curve_check` | B 样条曲线创建、插值/逼近拟合、控制点编辑、节点插入/升阶、视口拾取与 `.occtlab` 项目读写 |
 | `bspline_surface_check` | NURBS 曲面控制网/自定义节点、插值/逼近、节点插入/升阶、GPU 缓冲打包、解析曲面求值对照与项目读写 |
