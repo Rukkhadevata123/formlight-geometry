@@ -1,7 +1,5 @@
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
-#include <cstdio>
-#include <cstdlib>
 #include <gp_Pnt.hxx>
 
 import std;
@@ -140,18 +138,9 @@ void check_cylinder_normals()
 }
 } // namespace
 
-int main()
+void cylinder()
 {
-    try
-    {
-        check_cylinder_normals();
-        check_pick_depth();
-        std::println("OCCT cylinder normals and face picking verified");
-        return EXIT_SUCCESS;
-    }
-    catch (const std::exception &error)
-    {
-        std::println(stderr, "occt_cylinder_check: {}", error.what());
-        return EXIT_FAILURE;
-    }
+    check_cylinder_normals();
+    check_pick_depth();
+    std::println("OCCT cylinder normals and face picking verified");
 }

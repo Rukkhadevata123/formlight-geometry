@@ -3,8 +3,6 @@
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
-#include <cstdio>
-#include <cstdlib>
 #include <gp_Pnt.hxx>
 
 import std;
@@ -129,20 +127,11 @@ void check_step_failures(const std::filesystem::path &file)
 }
 } // namespace
 
-int main()
+void plate_with_hole()
 {
-    try
-    {
-        const ProjectTestDirectory directory;
-        const auto file = directory.path / u8"带孔板.step";
-        check_plate("Boolean cut", cut_plate_with_hole(dimensions, radius), file);
-        check_plate("Profile extrusion", extrude_plate_with_hole(dimensions, radius), file);
-        check_step_failures(file);
-        return EXIT_SUCCESS;
-    }
-    catch (const std::exception &error)
-    {
-        std::println(stderr, "occt_plate_with_hole_check: {}", error.what());
-        return EXIT_FAILURE;
-    }
+    const ProjectTestDirectory directory;
+    const auto file = directory.path / u8"带孔板.step";
+    check_plate("Boolean cut", cut_plate_with_hole(dimensions, radius), file);
+    check_plate("Profile extrusion", extrude_plate_with_hole(dimensions, radius), file);
+    check_step_failures(file);
 }

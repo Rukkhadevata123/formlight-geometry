@@ -7,8 +7,6 @@
 #include <TopLoc_Location.hxx>
 #include <TopTools_ShapeMapHasher.hxx>
 #include <TopoDS_Shape.hxx>
-#include <cstdio>
-#include <cstdlib>
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
 #include <gp_Vec.hxx>
@@ -201,16 +199,7 @@ void run_occt_check()
 }
 } // namespace
 
-int main()
+void box()
 {
-    try
-    {
-        run_occt_check();
-        return EXIT_SUCCESS;
-    }
-    catch (const std::exception &error)
-    {
-        std::println(stderr, "occt_box_check: {}", error.what());
-        return EXIT_FAILURE;
-    }
+    run_occt_check();
 }

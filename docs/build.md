@@ -57,9 +57,9 @@
 
 ## 4. CTest 回归测试一览
 
-运行 `ctest --preset release-local`（或 `release`）会执行 7 组独立几何与文档回归测试（不依赖图形窗口）：
+运行 `ctest --preset release-local`（或 `release`）会执行 7 个用例。测试按 [B-Rep](../tests/brep)、[曲线](../tests/curves)和[曲面](../tests/surfaces)分组，在 [tests/tests.cmake](../tests/tests.cmake) 注册。每组共用一个可执行文件，每个 CTest 用例在独立进程中运行。
 
-| 测试目标 | 覆盖范围 |
+| CTest 用例 | 覆盖范围 |
 | --- | --- |
 | `occt_box_check` | OCCT 方块构造、B-Rep 三角化与面属性 |
 | `occt_cylinder_check` | 圆柱实体构造与三角化 |

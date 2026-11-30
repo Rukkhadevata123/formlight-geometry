@@ -1,5 +1,3 @@
-#include <cstdio>
-#include <cstdlib>
 
 import std;
 import formlight_geometry.geometry.surfaces.bezier_patch;
@@ -257,30 +255,21 @@ void check_isolines(const CubicBezierPatch &patch)
 }
 } // namespace
 
-int main()
+void bezier_patch()
 {
-    try
+    const auto control_points = raised_patch();
+    const auto patch = CubicBezierPatch::create(control_points);
+    if (!patch)
     {
-        const auto control_points = raised_patch();
-        const auto patch = CubicBezierPatch::create(control_points);
-        if (!patch)
-        {
-            throw std::runtime_error("Could not create the sample Bezier patch");
-        }
+        throw std::runtime_error("Could not create the sample Bezier patch");
+    }
 
-        const OcctBezierPatch reference{*patch};
-        check_samples(*patch, reference);
-        check_comparison_metrics();
-        check_reference_failures(reference);
-        check_isolines(*patch);
-        check_invalid_inputs(*patch);
-        check_large_normal();
-        std::println("Bernstein positions, oriented normals, OCCT comparison, isoline sampling and invalid inputs verified");
-        return EXIT_SUCCESS;
-    }
-    catch (const std::exception &error)
-    {
-        std::println(stderr, "bezier_patch_check: {}", error.what());
-        return EXIT_FAILURE;
-    }
+    const OcctBezierPatch reference{*patch};
+    check_samples(*patch, reference);
+    check_comparison_metrics();
+    check_reference_failures(reference);
+    check_isolines(*patch);
+    check_invalid_inputs(*patch);
+    check_large_normal();
+    std::println("Bernstein positions, oriented normals, OCCT comparison, isoline sampling and invalid inputs verified");
 }

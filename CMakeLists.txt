@@ -166,57 +166,5 @@ add_dependencies(formlight-geometry formlight_geometry_shaders)
 
 include(CTest)
 if(BUILD_TESTING)
-    add_library(formlight_geometry_test_support STATIC)
-    target_link_libraries(formlight_geometry_test_support PUBLIC formlight_geometry_core)
-    target_sources(formlight_geometry_test_support PUBLIC
-        FILE_SET CXX_MODULES FILES
-            tests/support/near.cppm
-            tests/support/project_test_directory.cppm
-    )
-
-    foreach(check IN ITEMS
-        occt_box_check
-        occt_cylinder_check
-        occt_plate_with_hole_check
-        occt_step_solid_check
-        bezier_patch_check
-        bspline_curve_check
-        bspline_surface_check
-    )
-        add_executable(${check} tests/${check}/main.cpp)
-        add_test(NAME ${check} COMMAND ${check})
-    endforeach()
-
-    target_link_libraries(occt_box_check PRIVATE formlight_geometry_core TKTopAlgo TKGeomBase)
-    target_link_libraries(occt_cylinder_check PRIVATE formlight_geometry_model TKPrim)
-    target_link_libraries(occt_plate_with_hole_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKDESTEP TKXSBase)
-    target_link_libraries(occt_step_solid_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKPrim TKTopAlgo TKDESTEP)
-    target_link_libraries(bezier_patch_check PRIVATE formlight_geometry_test_support)
-    target_link_libraries(bspline_surface_check PRIVATE formlight_geometry_model formlight_geometry_test_support TKMath)
-    target_link_libraries(bspline_curve_check PRIVATE formlight_geometry_model formlight_geometry_test_support)
-
-    target_sources(bspline_surface_check PRIVATE
-        tests/bspline_surface_check/control_net_creation_checks.cpp
-        tests/bspline_surface_check/custom_knot_checks.cpp
-        tests/bspline_surface_check/degree_elevation_checks.cpp
-        tests/bspline_surface_check/evaluation_checks.cpp
-        tests/bspline_surface_check/gpu_input_checks.cpp
-        tests/bspline_surface_check/grid_checks.cpp
-        tests/bspline_surface_check/knot_insertion_checks.cpp
-        tests/bspline_surface_check/pole_edit_checks.cpp
-        tests/bspline_surface_check/point_grid_approximation_checks.cpp
-        tests/bspline_surface_check/point_grid_interpolation_checks.cpp
-        tests/bspline_surface_check/preset_checks.cpp
-        tests/bspline_surface_check/project_checks.cpp
-        tests/bspline_surface_check/sampling_checks.cpp
-        PRIVATE FILE_SET CXX_MODULES FILES tests/bspline_surface_check/analytic_surface.cppm
-    )
-    target_sources(bspline_curve_check PRIVATE
-        tests/bspline_curve_check/creation_checks.cpp
-        tests/bspline_curve_check/curve_project_checks.cpp
-        tests/bspline_curve_check/editing_checks.cpp
-        tests/bspline_curve_check/fitting_checks.cpp
-        tests/bspline_curve_check/refinement_checks.cpp
-        tests/bspline_curve_check/viewport_picking_checks.cpp
-    )
+    include(tests/tests.cmake)
 endif()

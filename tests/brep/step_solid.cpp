@@ -5,8 +5,6 @@
 #include <GProp_GProps.hxx>
 #include <STEPControl_Writer.hxx>
 #include <TopoDS_Solid.hxx>
-#include <cstdio>
-#include <cstdlib>
 #include <gp_Pnt.hxx>
 
 import std;
@@ -96,19 +94,10 @@ void check_null_export_preserves_file(const std::filesystem::path &file)
 }
 } // namespace
 
-int main()
+void step_solid()
 {
-    try
-    {
-        const ProjectTestDirectory directory;
-        check_box_round_trip(directory.path / u8"长方体.step");
-        check_multiple_roots_rejected(directory.path / "two-roots.step");
-        check_null_export_preserves_file(directory.path / "existing.step");
-        return EXIT_SUCCESS;
-    }
-    catch (const std::exception &error)
-    {
-        std::println(stderr, "occt_step_solid_check: {}", error.what());
-        return EXIT_FAILURE;
-    }
+    const ProjectTestDirectory directory;
+    check_box_round_trip(directory.path / u8"长方体.step");
+    check_multiple_roots_rejected(directory.path / "two-roots.step");
+    check_null_export_preserves_file(directory.path / "existing.step");
 }
