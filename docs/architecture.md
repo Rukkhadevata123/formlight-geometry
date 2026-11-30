@@ -39,3 +39,5 @@ $$
 - **保留拓扑面映射的三角化**（[brep_mesh.cppm](../src/geometry/brep/brep_mesh.cppm)）：`BRepMeshData` 除了保存连续的 `MeshVertex`（局部坐标 + 法向）与 `indices` 供 Vulkan 绘制外，还记录每个 `TopoDS_Face` 对应的 `(first_index, index_count, face)` 区间。拾取射线命中三角形后，可沿索引区间反查回具体的 OCCT 拓扑面，高亮整个面并读取其解析曲面类型与表面积（[面拾取](../src/render/viewport/brep_face_picking.cppm) · [面属性](../src/geometry/brep/brep_face_properties.cppm)）。
 - [单实体 STEP 读写](../src/document/step_solid.cppm)使用毫米坐标。`read_step_solid` 接受一个可转换根，可逐层解开仅含一个子项的 compound，最终实体须通过 `BRepCheck_Analyzer` 校验。`write_step_solid` 校验实体后通过 `io::write_atomically` 写出。
 - [带孔板示例校验](../src/document/plate_step.cppm)使用 `BRepGProp` 对照原件与导入件的体积及唯一柱面孔壁的面积。
+- [实体视图](../src/application/solid_view.cppm)持有 CPU 网格及其原始拓扑。导入时以包围盒中心为网格原点，以对角线确定取景比例。拾取结果同时携带 `TopoDS_Face` 和面属性。
+- [B-Rep 工作区](../src/ui/brep_workspace.cppm)管理 STEP 打开对话框和实体示例控件。新网格上传成功后才替换当前导入件并清空选面，随后窗口重置相机；读取或上传失败时可以在原视图上继续操作。

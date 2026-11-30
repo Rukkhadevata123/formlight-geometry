@@ -11,12 +11,12 @@ export module formlight_geometry.render.preview.brep_preview;
 
 import std;
 import vulkan;
+import formlight_geometry.application.solid_view;
 import formlight_geometry.geometry.brep.box_model;
 import formlight_geometry.geometry.brep.brep_face_properties;
 import formlight_geometry.geometry.brep.brep_mesh;
 import formlight_geometry.geometry.brep.plate_with_hole;
 import formlight_geometry.render.compute.nurbs_grid_input;
-import formlight_geometry.render.viewport.brep_face_picking;
 import formlight_geometry.render.viewport.clip_transform;
 import formlight_geometry.render.viewport.orbit_camera;
 import formlight_geometry.render.vulkan_resources;
@@ -39,6 +39,7 @@ export enum class PreviewShape
     cylinder,
     plate_with_hole_cut,
     plate_with_hole_extrusion,
+    imported,
 };
 
 export enum class PreviewVertexLayout { mesh, nurbs_grid };
@@ -53,6 +54,12 @@ export class BRepPreview
     [[nodiscard]] BoxDimensions box_dimensions() const;
     [[nodiscard]] const TopoDS_Solid &source_solid(PreviewShape shape) const;
     [[nodiscard]] double view_scale(PreviewShape shape) const;
+    [[nodiscard]] bool has_imported_solid() const
+    {
+        return imported_.has_value();
+    }
+    // Called after the previous frame's fence has signaled.
+    void show_imported_solid(SolidView view);
     [[nodiscard]] bool can_undo_box() const;
     [[nodiscard]] bool can_redo_box() const;
 
@@ -62,7 +69,10 @@ export class BRepPreview
     void redo_box();
     void pick_face(PreviewShape shape, const ClipTransform &transform, double ndc_x, double ndc_y);
     void clear_selection() { selected_face_.reset(); }
-    [[nodiscard]] std::optional<BRepFaceProperties> selected_face() const { return selected_face_; }
+    [[nodiscard]] const std::optional<SelectedBRepFace> &selected_face() const
+    {
+        return selected_face_;
+    }
 
     void create_pipeline(vk::Format color_format);
     void record(const vk::raii::CommandBuffer &commands, vk::Extent2D extent, PreviewShape shape,
@@ -82,19 +92,18 @@ export class BRepPreview
         vk::raii::DeviceMemory memory;
         vk::raii::Buffer buffer;
         vk::DeviceSize index_offset;
-        BRepMeshData cpu_mesh;
+        SolidView view;
     };
 
     struct BoxPreview
     {
         BoxModel model;
         MeshBuffer mesh;
-        double view_scale;
     };
 
     // clang-format off
     [[nodiscard]] auto build_box(const BoxDimensions &dimensions) const -> std::unique_ptr<BoxPreview>;
-    [[nodiscard]] auto upload_mesh(BRepMeshData mesh) const             -> MeshBuffer;
+    [[nodiscard]] auto upload_mesh(SolidView view) const                -> MeshBuffer;
     [[nodiscard]] auto mesh_for(PreviewShape shape) const              -> const MeshBuffer &;
     // clang-format on
 
@@ -108,7 +117,8 @@ export class BRepPreview
     MeshBuffer cylinder_;
     MeshBuffer plate_with_hole_cut_;
     MeshBuffer plate_with_hole_extrusion_;
-    std::optional<BRepFaceProperties> selected_face_;
+    std::optional<MeshBuffer> imported_;
+    std::optional<SelectedBRepFace> selected_face_;
     vk::raii::PipelineLayout layout_{nullptr};
     vk::raii::Pipeline pipeline_{nullptr};
     vk::raii::Pipeline nurbs_pipeline_{nullptr};
@@ -193,9 +203,10 @@ vk::RenderingAttachmentInfo PreviewDepthTarget::attachment() const
 BRepPreview::BRepPreview(const vk::raii::PhysicalDevice &physical_device, const vk::raii::Device &device)
     : device_(device), memory_properties_(physical_device.getMemoryProperties2().memoryProperties),
       depth_format_(choose_depth_format(physical_device)), box_(build_box(BoxDimensions{})),
-      cylinder_(upload_mesh(make_cylinder_mesh())),
-      plate_with_hole_cut_(upload_mesh(make_plate_mesh(cut_plate_with_hole(plate_dimensions, plate_hole_radius)))),
-      plate_with_hole_extrusion_(upload_mesh(make_plate_mesh(extrude_plate_with_hole(plate_dimensions, plate_hole_radius))))
+      cylinder_(upload_mesh({make_cylinder_mesh()})),
+      plate_with_hole_cut_(upload_mesh({make_plate_mesh(cut_plate_with_hole(plate_dimensions, plate_hole_radius))})),
+      plate_with_hole_extrusion_(
+          upload_mesh({make_plate_mesh(extrude_plate_with_hole(plate_dimensions, plate_hole_radius))}))
 {
     constexpr vk::PushConstantRange mesh_parameters{mesh_stages, 0, sizeof(ClipTransform) + sizeof(std::uint32_t)};
     vk::PipelineLayoutCreateInfo info;
@@ -217,8 +228,7 @@ auto BRepPreview::build_box(const BoxDimensions &dimensions) const -> std::uniqu
     const double view_diagonal = std::clamp(diagonal, 0.25 * default_diagonal, 1.125 * default_diagonal);
     return std::make_unique<BoxPreview>(BoxPreview{
         .model = std::move(model),
-        .mesh = upload_mesh(std::move(mesh)),
-        .view_scale = diagonal / view_diagonal,
+        .mesh = upload_mesh({std::move(mesh), diagonal / view_diagonal}),
     });
 }
 
@@ -229,12 +239,20 @@ BoxDimensions BRepPreview::box_dimensions() const
 
 const TopoDS_Solid &BRepPreview::source_solid(const PreviewShape shape) const
 {
-    return TopoDS::Solid(mesh_for(shape).cpu_mesh.source_shape);
+    return TopoDS::Solid(mesh_for(shape).view.mesh.source_shape);
 }
 
 double BRepPreview::view_scale(const PreviewShape shape) const
 {
-    return shape == PreviewShape::box ? box_->view_scale : 1.0;
+    return mesh_for(shape).view.view_scale;
+}
+
+void BRepPreview::show_imported_solid(SolidView view)
+{
+    auto replacement = upload_mesh(std::move(view));
+    static_assert(std::is_nothrow_move_constructible_v<MeshBuffer>);
+    imported_.emplace(std::move(replacement));
+    clear_selection();
 }
 
 bool BRepPreview::can_undo_box() const
@@ -293,14 +311,7 @@ void BRepPreview::redo_box()
 
 void BRepPreview::pick_face(const PreviewShape shape, const ClipTransform &transform, const double ndc_x, const double ndc_y)
 {
-    const auto &mesh = mesh_for(shape);
-    const auto face_index = pick_brep_face(mesh.cpu_mesh, transform, ndc_x, ndc_y);
-    if (!face_index)
-    {
-        clear_selection();
-        return;
-    }
-    selected_face_ = inspect_brep_face(mesh.cpu_mesh, *face_index);
+    selected_face_ = mesh_for(shape).view.pick(transform, ndc_x, ndc_y);
 }
 
 auto BRepPreview::mesh_for(const PreviewShape shape) const -> const MeshBuffer &
@@ -315,12 +326,15 @@ auto BRepPreview::mesh_for(const PreviewShape shape) const -> const MeshBuffer &
         return plate_with_hole_cut_;
     case PreviewShape::plate_with_hole_extrusion:
         return plate_with_hole_extrusion_;
+    case PreviewShape::imported:
+        return imported_.value();
     }
     throw std::logic_error("Unknown B-Rep preview shape");
 }
 
-auto BRepPreview::upload_mesh(BRepMeshData mesh) const -> MeshBuffer
+auto BRepPreview::upload_mesh(SolidView view) const -> MeshBuffer
 {
+    const auto &mesh = view.mesh;
     const auto vertices = std::as_bytes(std::span{mesh.vertices});
     const auto indices = std::as_bytes(std::span{mesh.indices});
 
@@ -351,7 +365,7 @@ auto BRepPreview::upload_mesh(BRepMeshData mesh) const -> MeshBuffer
             device_.flushMappedMemoryRanges(vk::MappedMemoryRange{*buffers.memory, 0, VK_WHOLE_SIZE});
         }
     }
-    buffers.cpu_mesh = std::move(mesh);
+    buffers.view = std::move(view);
     return buffers;
 }
 
@@ -486,13 +500,13 @@ void BRepPreview::record(const vk::raii::CommandBuffer &commands, const vk::Exte
     const auto &mesh = mesh_for(shape);
     bind_mesh_pipeline(commands, extent, transform, *mesh.buffer, *pipeline_);
     commands.bindIndexBuffer(*mesh.buffer, mesh.index_offset, vk::IndexType::eUint32);
-    const auto count = static_cast<std::uint32_t>(mesh.cpu_mesh.indices.size());
+    const auto count = static_cast<std::uint32_t>(mesh.view.mesh.indices.size());
     if (!selected_face_)
     {
         commands.drawIndexed(count, 1, 0, 0, 0);
         return;
     }
-    const auto &face = mesh.cpu_mesh.faces.at(selected_face_->face_index);
+    const auto &face = mesh.view.mesh.faces.at(selected_face_->properties.face_index);
     // Each triangle is drawn once, with the normal depth test for all three ranges.
     if (face.first_index > 0)
     {

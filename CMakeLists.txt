@@ -37,6 +37,7 @@ target_link_libraries(formlight_geometry_core
 )
 
 add_library(formlight_geometry_model STATIC
+    src/application/solid_view.cpp
     src/application/surface_approximation.cpp
     src/application/surface_interpolation.cpp
     src/document/step_solid.cpp
@@ -50,6 +51,7 @@ target_sources(formlight_geometry_model PUBLIC
         src/application/nurbs_curve_creation.cppm
         src/application/nurbs_surface_creation.cppm
         src/application/single_step_history.cppm
+        src/application/solid_view.cppm
         src/document/curve_project.cppm
         src/document/nurbs_surface_project.cppm
         src/document/plate_step.cppm
@@ -59,10 +61,12 @@ target_sources(formlight_geometry_model PUBLIC
         src/render/compute/nurbs_grid_report.cppm
         src/render/viewport/brep_face_picking.cppm
         src/render/viewport/clip_transform.cppm
+        src/render/viewport/orbit_camera.cppm
 )
 
 add_executable(formlight-geometry
     src/main.cpp
+    src/ui/brep_workspace.cpp
     src/ui/curve/curve_creation_dialog.cpp
     src/ui/curve/curve_point_picker.cpp
     src/ui/curve/curve_project_panel.cpp
@@ -83,10 +87,10 @@ target_sources(formlight-geometry PRIVATE
         src/render/preview/surface/nurbs_surface_preview.cppm
         src/render/preview/surface/surface_probe_marker.cppm
         src/render/preview/surface/surface_wireframe.cppm
-        src/render/viewport/orbit_camera.cppm
         src/render/viewport/viewport_projection.cppm
         src/render/vulkan_resources.cppm
         src/ui/box_editor.cppm
+        src/ui/brep_workspace.cppm
         src/ui/clamped_knot_editor.cppm
         src/ui/curve/curve_editor.cppm
         src/ui/curve/fit_residuals.cppm

@@ -57,7 +57,7 @@
 
 ## 4. CTest 回归测试一览
 
-运行 `ctest --preset release-local`（或 `release`）会执行 7 个用例。测试按 [B-Rep](../tests/brep)、[曲线](../tests/curves)和[曲面](../tests/surfaces)分组，在 [tests/tests.cmake](../tests/tests.cmake) 注册。每组共用一个可执行文件，每个 CTest 用例在独立进程中运行。
+运行 `ctest --preset release-local`（或 `release`）会执行 8 个用例。测试按 [B-Rep](../tests/brep)、[曲线](../tests/curves)和[曲面](../tests/surfaces)分组，在 [tests/tests.cmake](../tests/tests.cmake) 注册。每组共用一个可执行文件，每个 CTest 用例在独立进程中运行。单独验证导入和选面可运行 `ctest --preset release-local -R occt_imported_solid_check`。
 
 | CTest 用例 | 覆盖范围 |
 | --- | --- |
@@ -65,6 +65,7 @@
 | `occt_cylinder_check` | 圆柱实体构造与三角化 |
 | `occt_plate_with_hole_check` | 带孔板两种建模方式、STEP 原子导出重读、有效性/体积/孔壁面积核对 |
 | `occt_step_solid_check` | 长方体 STEP 往返后的坐标、尺寸与体积，拒绝导入多根 STEP，空实体导出失败后原文件仍可读取 |
+| `occt_imported_solid_check` | 非原点实体在两种投影和横竖视口中的取景、导入后拾取拓扑面与孔壁面积 |
 | `bezier_patch_check` | Bernstein 解析参考与 OCCT Bézier 曲面求值对照 |
 | `bspline_curve_check` | B 样条曲线创建、插值/逼近拟合、控制点编辑、节点插入/升阶、视口拾取与 `.occtlab` 项目读写 |
 | `bspline_surface_check` | NURBS 曲面控制网/自定义节点、插值/逼近、节点插入/升阶、GPU 缓冲打包、解析曲面求值对照与项目读写 |

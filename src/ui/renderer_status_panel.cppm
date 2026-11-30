@@ -7,7 +7,7 @@ module;
 export module formlight_geometry.ui.renderer_status_panel;
 
 import std;
-import formlight_geometry.geometry.brep.brep_face_properties;
+import formlight_geometry.application.solid_view;
 import formlight_geometry.render.preview.surface.surface_wireframe;
 import formlight_geometry.render.viewport.orbit_camera;
 
@@ -17,6 +17,7 @@ export enum class PreviewMode
     cylinder,
     plate_with_hole_cut,
     plate_with_hole_extrusion,
+    imported_solid,
     nurbs_curve,
     nurbs_surface,
     compute_pyramid,
@@ -38,7 +39,8 @@ export struct RendererStatus
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::size_t image_count = 0;
-    std::optional<BRepFaceProperties> selected_face;
+    bool has_imported_solid = false;
+    const std::optional<SelectedBRepFace> &selected_face;
 };
 
 namespace
@@ -74,15 +76,21 @@ const char *surface_type_name(const GeomAbs_SurfaceType type)
 }
 } // namespace
 
-export void draw_status_panel(const RendererStatus &status, PreviewMode &mode, ProjectionMode &projection,
-                              OrbitCamera &camera, const bool moving_pole, PatchLayers &patch_layers,
-                              bool &show_diagnostics, PyramidControls &pyramid, const bool picking_points)
+export [[nodiscard]] bool draw_status_panel(const RendererStatus &status, PreviewMode &mode, ProjectionMode &projection,
+                                            OrbitCamera &camera, const bool moving_pole, PatchLayers &patch_layers,
+                                            bool &show_diagnostics, PyramidControls &pyramid, const bool picking_points)
 {
+    bool open_step = false;
     ImGui::SetNextWindowPos({16.0F, 16.0F}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Renderer status", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_MenuBar))
     {
         if (ImGui::BeginMenuBar())
         {
+            if (ImGui::BeginMenu("File"))
+            {
+                open_step = ImGui::MenuItem("Open STEP...", nullptr, false, !moving_pole);
+                ImGui::EndMenu();
+            }
             if (ImGui::BeginMenu("Tools"))
             {
                 ImGui::MenuItem("Developer diagnostics", nullptr, &show_diagnostics);
@@ -103,17 +111,33 @@ export void draw_status_panel(const RendererStatus &status, PreviewMode &mode, P
         ImGui::SeparatorText("Preview");
         ImGui::BeginDisabled(moving_pole);
         const float combo_width = 9.0F * ImGui::GetFontSize();
-        auto mode_index = static_cast<int>(mode);
-        constexpr const char *shapes[] = {"Box", "Cylinder", "Plate with hole (cut)", "Plate with hole (extrusion)",
-                                          "NURBS curve", "NURBS surface", "Compute pyramid"};
+        constexpr const char *shapes[] = {
+            "Box",        "Cylinder",    "Plate with hole (cut)", "Plate with hole (extrusion)",
+            "STEP solid", "NURBS curve", "NURBS surface",         "Compute pyramid"};
         constexpr auto longest_label = shapes[static_cast<int>(PreviewMode::plate_with_hole_extrusion)];
         ImGui::SetNextItemWidth(ImGui::CalcTextSize(longest_label).x + ImGui::GetFrameHeight() +
                                 2.0F * ImGui::GetStyle().FramePadding.x);
         const int shape_count = status.compute_supported ? IM_ARRAYSIZE(shapes) : IM_ARRAYSIZE(shapes) - 1;
-        const bool shape_changed = ImGui::Combo("Shape", &mode_index, shapes, shape_count);
-        if (shape_changed)
+        const auto previous_mode = mode;
+        if (ImGui::BeginCombo("Shape", shapes[static_cast<int>(mode)]))
         {
-            mode = static_cast<PreviewMode>(mode_index);
+            for (int i = 0; i < shape_count; ++i)
+            {
+                const auto item = static_cast<PreviewMode>(i);
+                if (item == PreviewMode::imported_solid && !status.has_imported_solid)
+                {
+                    continue;
+                }
+                if (ImGui::Selectable(shapes[i], mode == item))
+                {
+                    mode = item;
+                }
+                if (mode == item)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
         }
 
         ImGui::SetNextItemWidth(combo_width);
@@ -131,12 +155,12 @@ export void draw_status_panel(const RendererStatus &status, PreviewMode &mode, P
         ImGui::TextUnformatted("Middle-drag to orbit, Shift + middle-drag to pan");
         ImGui::TextUnformatted("Mouse wheel to zoom");
         if (mode == PreviewMode::box || mode == PreviewMode::cylinder || mode == PreviewMode::plate_with_hole_cut ||
-            mode == PreviewMode::plate_with_hole_extrusion)
+            mode == PreviewMode::plate_with_hole_extrusion || mode == PreviewMode::imported_solid)
         {
             ImGui::TextUnformatted("Left-click a face to select it");
-            if (status.selected_face && !shape_changed)
+            if (status.selected_face && mode == previous_mode)
             {
-                const auto &[face_index, surface_type, area_mm2] = *status.selected_face;
+                const auto &[face_index, surface_type, area_mm2] = status.selected_face->properties;
                 ImGui::Text("Selected face: %zu", face_index + 1);
                 ImGui::Text("Surface: %s", surface_type_name(surface_type));
                 ImGui::Text("Area: %.8g mm\u00b2", area_mm2);
@@ -175,4 +199,5 @@ export void draw_status_panel(const RendererStatus &status, PreviewMode &mode, P
         }
     }
     ImGui::End();
+    return open_step;
 }

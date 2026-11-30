@@ -20,11 +20,10 @@ import formlight_geometry.render.preview.brep_preview;
 import formlight_geometry.render.preview.surface.surface_wireframe;
 import formlight_geometry.render.viewport.clip_transform;
 import formlight_geometry.render.viewport.orbit_camera;
-import formlight_geometry.ui.box_editor;
+import formlight_geometry.ui.brep_workspace;
 import formlight_geometry.ui.curve.curve_editor;
 import formlight_geometry.ui.developer_diagnostics;
 import formlight_geometry.ui.imgui_session;
-import formlight_geometry.ui.plate_step_panel;
 import formlight_geometry.ui.renderer_status_panel;
 import formlight_geometry.ui.surface.nurbs_surface_session;
 import formlight_geometry.ui.surface.surface_grid_controls;
@@ -538,15 +537,22 @@ public:
             .width = swapchain.extent.width,
             .height = swapchain.extent.height,
             .image_count = swapchain.images.size(),
+            .has_imported_solid = preview_.has_imported_solid(),
             .selected_face = preview_.selected_face(),
         };
         const auto previous_mode = preview_mode_;
-        draw_status_panel(status, preview_mode_, projection_, camera_, moving_pole, patch_layers_, show_diagnostics_,
-                          pyramid_controls_, curve_editor_.picking_points() || (nurbs_ && nurbs_->picking_net()));
+        const bool open_step = draw_status_panel(status, preview_mode_, projection_, camera_, moving_pole,
+                                                 patch_layers_, show_diagnostics_, pyramid_controls_,
+                                                 curve_editor_.picking_points() || (nurbs_ && nurbs_->picking_net()));
+        if (brep_.draw_open_step(open_step))
+        {
+            preview_mode_ = PreviewMode::imported_solid;
+            camera_ = OrbitCamera{};
+            cancel_viewport_gesture();
+        }
         if (preview_mode_ != previous_mode)
         {
-            preview_.clear_selection();
-            plate_step_.status.clear();
+            brep_.clear_selection();
         }
         if (preview_mode_ != PreviewMode::nurbs_curve)
         {
@@ -569,43 +575,22 @@ public:
                 compute_status_ = error.what();
             }
         }
-        std::optional<PreviewShape> solid;
-        switch (preview_mode_)
+        // The previous frame has finished, so the workspace can replace its mesh buffers.
+        const auto solid = brep_.draw_controls(preview_mode_);
+        if (preview_mode_ == PreviewMode::compute_pyramid && !pyramid_ && pyramid_controls_.error.empty())
         {
-        case PreviewMode::box:
-            // The last submission has finished, so the editor can replace or restore a mesh.
-            box_editor_.draw(preview_);
-            solid = PreviewShape::box;
-            break;
-        case PreviewMode::cylinder:
-            solid = PreviewShape::cylinder;
-            break;
-        case PreviewMode::plate_with_hole_cut:
-        case PreviewMode::plate_with_hole_extrusion:
-            solid = preview_mode_ == PreviewMode::plate_with_hole_cut ? PreviewShape::plate_with_hole_cut
-                                                                      : PreviewShape::plate_with_hole_extrusion;
-            plate_step_.draw(preview_.source_solid(*solid));
-            break;
-        case PreviewMode::compute_pyramid:
-            if (!pyramid_ && pyramid_controls_.error.empty())
+            try
             {
-                try
-                {
-                    pyramid_.emplace(selected_.physical_device, device_);
-                }
-                catch (const vk::DeviceLostError &)
-                {
-                    throw;
-                }
-                catch (const std::exception &error)
-                {
-                    pyramid_controls_.error = error.what();
-                }
+                pyramid_.emplace(selected_.physical_device, device_);
             }
-            break;
-        case PreviewMode::nurbs_curve:
-        case PreviewMode::nurbs_surface:
-            break;
+            catch (const vk::DeviceLostError &)
+            {
+                throw;
+            }
+            catch (const std::exception &error)
+            {
+                pyramid_controls_.error = error.what();
+            }
         }
 
         const double view_scale = solid ? preview_.view_scale(*solid) : 1.0;
@@ -874,8 +859,7 @@ private:
     bool compute_readback_pending_ = false;
     std::optional<ComputePyramid> pyramid_;
     PyramidControls pyramid_controls_;
-    BoxEditor box_editor_{preview_.box_dimensions()};
-    PlateStepPanel plate_step_;
+    BRepWorkspace brep_{preview_};
     EditableCurve curve_;
     CurveEditor curve_editor_{curve_};
     PatchLayers patch_layers_;
